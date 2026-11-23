@@ -30,9 +30,9 @@ Generates a `SELECT … GROUP BY` from one model's metric definitions.
 
 ```sql
 {{ dbt_simple_metrics.metrics(
-    'orders',
-    ['region', 'sales_channel'],
-    ['total_revenue', 'order_count', 'avg_order_value']
+    model_name='orders',
+    dimensions=['region', 'sales_channel'],
+    metrics=['total_revenue', 'order_count', 'avg_order_value']
 ) }}
 ```
 

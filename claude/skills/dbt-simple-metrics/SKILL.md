@@ -1,11 +1,11 @@
 ---
 name: dbt-simple-metrics
-description: How to use dbt_simple_metrics macros to aggregate metrics defined in model YAML inside dbt SQL — covers metrics(), join_metrics(), metric types, sql field resolution, Format 3 inline MetricFlow, and field placement rules
+description: How to use dbt_simple_metrics macros to aggregate metrics defined inline on dbt models — covers metrics(), join_metrics(), metric types, Format 3 inline MetricFlow, and field placement rules
 ---
 
 # dbt_simple_metrics
 
-A dbt package that turns metric definitions from your model YAML into aggregated SQL. Define metrics once in `config.meta.metrics` or inline MetricFlow format, then call them from any dbt model with a macro. Metric types are compatible with Cube measure types.
+A dbt package that turns metric definitions from your model YAML into aggregated SQL. Define metrics inline on each model using native MetricFlow format, then call them from any dbt model with a macro. Metric types are compatible with Cube measure types.
 
 Requires v1.0.9+. Works with dbt 1.9+ and dbt-fusion 2.x.
 
@@ -40,9 +40,9 @@ Generates a `SELECT … GROUP BY` from one model's metric definitions.
 |-----------|------|-------------|
 | `model_name` | string | dbt model name |
 | `dimensions` | list[string] | columns to `SELECT` and `GROUP BY` |
-| `metrics` | list[string] | metric names from `config.meta.metrics` |
+| `metrics` | list[string] | metric names defined on the model |
 
-Compile-time validation confirms every dimension exists under `columns:` and every metric exists under `config.meta.metrics`. Missing names raise a clear error listing what's available.
+Compile-time validation confirms every dimension exists under `columns:` and every metric exists on the model. Missing names raise a clear error listing what's available.
 
 ---
 
@@ -85,11 +85,7 @@ If no shared entity exists, the macro raises an error naming the entities availa
 
 ## Defining metrics in YAML
 
-**Default: use Format 3 (inline MetricFlow, dbt 1.9+ / dbt-fusion 2.x).** Use `config.meta.metrics` (Format 1) only when the project is on an older dbt version or has not adopted inline MetricFlow.
-
-### Format 3 — inline MetricFlow (preferred)
-
-Metrics are listed directly under `metrics:` on the model. Columns carry their `entity:` or `dimension:` roles.
+Metrics are defined inline on the model using native MetricFlow format. Columns carry their `entity:` or `dimension:` roles.
 
 ```yaml
 models:
@@ -155,48 +151,6 @@ models:
             format: "percent"
 ```
 
-### Format 1 — `config.meta.metrics` (legacy / older dbt versions)
-
-Metrics live under `config.meta.metrics`. Each key is the metric name.
-
-```yaml
-models:
-  - name: orders
-    columns:
-      - name: region
-        description: "Sales region."
-      - name: order_amount
-        description: "Order total in USD."
-
-    config:
-      meta:
-        metrics:
-          total_revenue:
-            type: sum
-            label: "Total Revenue"
-            description: "Sum of all order amounts."
-            sql: ${order_amount}
-
-          order_count:
-            type: count
-            label: "Order Count"
-            description: "Number of orders."
-
-          return_rate:
-            type: number
-            label: "Return Rate"
-            description: "Returned orders divided by total orders."
-            sql: ${returned_orders} / nullif(${order_count}, 0)
-```
-
-**`sql` field resolution:**
-- `${name}` where `name` is a column → the column name
-- `${name}` where `name` is another metric → that metric's full aggregation SQL (supports chaining)
-- `[[ macro_call(...) ]]` → evaluated as Jinja2 after `${}` resolution (use this instead of `{{ }}` because dbt renders `{{ }}` in YAML at parse time)
-- Circular references are detected at compile time
-
-The package ships `dbt_simple_metrics.safe_divide(num, den)` as a ready-to-use utility.
-
 ---
 
 ## Metric types
@@ -223,11 +177,7 @@ The package ships `dbt_simple_metrics.safe_divide(num, den)` as a ready-to-use u
 
 ---
 
-## Format 3 — inline MetricFlow (dbt 1.9+ / dbt-fusion 2.x)
-
-Both macros also work when metrics are defined inline on the model using the native MetricFlow format instead of `config.meta.metrics`.
-
-**Field placement rules for Format 3:**
+## Field placement rules
 
 | Field | Placement | Reason |
 |-------|-----------|--------|
@@ -272,7 +222,7 @@ columns:
       name: customer        # matches the primary entity named 'customer' on another model
 ```
 
-**Native metric types in Format 3:**
+**Native metric types:**
 
 ```yaml
 # simple
@@ -306,5 +256,4 @@ columns:
 ## Rules
 
 - Every metric must have a `label:` and a `description:`. They appear in BI tools and power semantic search.
-- Use `config.meta.metrics` (Format 1) unless the project is on dbt 1.9+ and has adopted inline MetricFlow.
-- Do not mix top-level `semantic_models:` blocks with Format 3 inline metrics in the same project under dbt-fusion — migrate all to inline first.
+- Do not mix top-level `semantic_models:` blocks with inline metrics in the same project under dbt-fusion — migrate all to inline first.
